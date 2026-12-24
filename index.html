@@ -1,0 +1,273 @@
+<!doctype html>
+<!--
+NOTES FOR FUTURE EDITS (Puzzle Street: Puchku and Dt.Holmes)
+One self-contained file, hosted on GitHub Pages as index.html. Data lives in each phone's localStorage.
+KEEP the storage key 'league1' and the existing record names, or saved scores will disappear.
+Where to change things: G = games and links, T = themed days, ASK = theme questions,
+TITLES and the trophies() function = trophies, pts() and golden() = scoring, :root = colours.
+Sync: backup() and merge() send and combine the file between the two phones.
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Puzzle Street</title>
+<meta name="claude:search" content="A two-player scoreboard for a couple's daily puzzle games. Mark who won each game, see the weekly league, follow a themed day and open each game from its link. Kulfi-coloured, phone friendly.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
+<script>
+(()=>{const KEY='league1';let S={d:{},t:{}};try{S=JSON.parse(localStorage.getItem(KEY))||S}catch{}
+const L=[];const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const snap=(p)=>{const meta={fromCache:false};const parts=p.split('/');
+ if(parts.length===2)return{exists:!!S.d[p],data:()=>S.d[p],metadata:meta};
+ return{metadata:meta,docs:Object.keys(S.d).filter(k=>S.d[k]&&k.startsWith(p+'/')).map(k=>({id:k.slice(p.length+1),data:()=>S.d[k]}))}};
+const put=(p,v)=>{if(JSON.stringify(S.d[p]??null)===JSON.stringify(v))return Promise.resolve();S.d[p]=v;S.t[p]=Date.now();
+ try{save()}catch(e){return Promise.reject(e)}
+ L.forEach(([q,f])=>{if(q===p||p.startsWith(q+'/'))setTimeout(()=>f(snap(q)))});return Promise.resolve()};
+const listen=(p,f)=>{L.push([p,f]);setTimeout(()=>f(snap(p)))};
+const col=p=>({where(){return this},limit(){return this},get:async()=>snap(p),onSnapshot:f=>listen(p,f)});
+const doc=p=>({set:v=>put(p,v),update:v=>put(p,{...S.d[p],...v}),delete:()=>put(p,null),get:async()=>snap(p),onSnapshot:f=>listen(p,f)});
+window.claude={use:async()=>({doc,collection:col})};
+window.backup=()=>JSON.stringify(S);
+window.merge=text=>{const o=JSON.parse(text);if(!o.d||!o.t)throw 0;for(const p in o.t)if(!(p in S.t)||o.t[p]>S.t[p]){S.d[p]=o.d[p];S.t[p]=o.t[p]}save()};
+navigator.storage?.persist?.()})();
+</script>
+<style>
+:root{color-scheme:dark;--bg:#000;--card:#160a11;--ink:#ffe4f0;--mute:#c995ad;--a:#ff3d9a;--b:#ffb3d4;--line:#5c2441;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 'Baloo 2',system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1{font-size:2rem;margin:0;line-height:1.1;color:var(--a)}h2{margin:24px 0 8px;font-size:1.2rem}
+p{margin:6px 0;color:var(--mute)}
+.box{background:var(--card);border-radius:18px;padding:14px;margin-top:12px}
+.score{display:grid;grid-template-columns:1fr 1fr;text-align:center}
+.score b{display:block;font-size:3.2rem;line-height:1.1}
+.a{color:var(--a)}.b{color:var(--b)}
+input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.score input{width:90%;text-align:center}
+.row{padding:10px 0;border-bottom:1px solid var(--line)}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.top a{color:inherit;font-weight:800}.top small{color:var(--mute)}
+.pick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px}
+.pick button[aria-pressed=true]{color:var(--card);font-weight:800;border-color:transparent}
+.pick [data-w=a][aria-pressed=true]{background:var(--a)}
+.pick [data-w=b][aria-pressed=true]{background:var(--b)}
+.pick [data-w=t][aria-pressed=true]{background:var(--mute)}
+.man .bob{animation:bob .32s ease-in-out infinite alternate}.man .l1,.man .l2{transform-origin:60px 78px;animation:arm .32s ease-in-out infinite alternate}.man .l2{animation-name:arm2}
+.man .g1,.man .g2{transform-origin:60px 116px;animation:kick .64s ease-in-out infinite}.man .g2{animation-name:kick2;animation-delay:-.32s}.man .nod{transform-origin:60px 64px;animation:nod .64s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(7px)}}@keyframes arm{from{transform:rotate(-8deg)}to{transform:translateY(-9px) rotate(12deg)}}@keyframes arm2{from{transform:rotate(8deg)}to{transform:translateY(-9px) rotate(-12deg)}}
+@keyframes kick{50%{transform:rotate(38deg) translateY(-8px)}}@keyframes kick2{50%{transform:rotate(-38deg) translateY(-8px)}}@keyframes nod{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+</style>
+<main>
+<div id="home">
+<h1>Puzzle Street</h1>
+<p id="status">Connecting…</p>
+<div class="box score">
+ <div class="a"><input id="na" aria-label="Player one name" maxlength="20"><b id="sa">0</b></div>
+ <div class="b"><input id="nb" aria-label="Player two name" maxlength="20"><b id="sb">0</b></div>
+</div>
+<p id="week"></p>
+<div class="box"><label for="since"><b>Together since</b></label> <input type="date" id="since"><p id="days">Pick your start date.</p></div>
+<div class="box"><b>Weekly trophies</b><div id="trophies"></div><a href="#cabinet" style="color:var(--a)">Open the trophy cabinet</a> <button id="try">Preview the dance</button><div id="stage"></div><p>Add your photos once on this phone.</p><label>Puchku <input type="file" accept="image/*" data-face="a"></label><label>Dt.Holmes <input type="file" accept="image/*" data-face="b"></label></div>
+<div class="box"><b>Streaks</b><p id="streaks"></p><a href="#recap" style="color:var(--a)">See our monthly recap</a></div>
+<div class="box" id="party" hidden></div>
+<div class="box"><b>Today’s mood</b><div id="mood"></div><a href="#moods" style="color:var(--a)">Open our mood calendar</a></div>
+<div class="box"><b>Guess the champion</b><div id="guess"></div></div>
+<div class="box"><b id="theme"></b><p id="rule"></p><p id="gold" style="color:var(--a)"></p><div id="extra"></div></div>
+<div class="box"><div id="plan" hidden><p id="winner"></p><label for="act" id="actlabel"></label><input id="act" maxlength="120" placeholder="Movie night, ice cream walk…" style="width:100%;margin:6px 0" disabled><button id="add" disabled>Save our monthly date</button></div><p id="later"></p><a href="#activities" style="color:var(--a)">See our list</a></div>
+<h2>Today’s games</h2>
+<div id="games"></div>
+<div class="box"><b>Add a new game</b><input id="gname" maxlength="30" placeholder="Game name" aria-label="Game name" style="width:100%;margin:6px 0"><input id="glink" type="url" placeholder="https:// link (leave empty for app games)" aria-label="Game link" style="width:100%;margin-bottom:6px"><button id="gadd">Add game</button><p id="gmsg"></p></div>
+<div class="box"><b>Sync our phones</b><p>Send your file to your partner. They load it here, then send theirs back.</p><button id="send">Send my file</button> <label>Load a file <input type="file" id="load"></label><p id="synced"></p></div>
+<div class="box"><b>Tidy up</b><p>Deletes saved trophies and old game entries. Points, streaks, recaps and your date list stay. This can’t be undone.</p><button id="tidy">Delete old data</button><p id="tidied"></p></div>
+</div>
+<div id="cabinet" hidden><a href="#home" style="color:var(--a)">Back to the league</a><h1>Trophy cabinet</h1><p><button id="ca"></button> <button id="cb"></button></p><div id="shelf" class="box">Tap a name to see their trophies.</div></div>
+<div id="recap" hidden><a href="#home" style="color:var(--a)">Back to the league</a><h1>Monthly recap</h1><div id="months" class="box"></div></div>
+<div id="moods" hidden><a href="#home" style="color:var(--a)">Back to the league</a><h1>Mood calendar</h1><p id="calname"></p><div id="cal" class="box" style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:4px"></div></div>
+<div id="activities" hidden><a href="#home" style="color:var(--a)">Back to the league</a><h1>Our date activities</h1><p>Tick one once you’ve done it.</p><div id="list" class="box">Nothing added yet.</div></div>
+</main>
+<script>
+const G=[['moduko','Moduko'],['sudoku','Sudoku'],['zip','Zip together'],['poople','Poople'],['weave','Weave together'],['jigsaw','Jigsaw'],['hangman','Hangman'],
+['wordle','Wordle','https://www.nytimes.com/games/wordle/index.html'],['connections','Connections','https://www.nytimes.com/games/connections'],['strands','Strands','https://www.nytimes.com/games/strands'],
+['contexto','Contexto','https://contexto.me'],['quordle','Quordle','https://www.merriam-webster.com/games/quordle/'],['worldle','Worldle','https://worldle.teuteuf.fr'],
+['perceptle','Perceptle','https://perceptle.com/'],['nerdle','Nerdle','https://nerdlegame.com'],['krillion','Krillion','https://krillion.io'],['paatal','Paatal','https://www.paatal.in/'],
+['whsky','Wonderhop: Sky','https://wonderhop.io/en/'],['whabyss','Wonderhop: Abyss','https://wonderhop.io/en/'],['whpast','Wonderhop: Past','https://wonderhop.io/en/'],['whfuture','Wonderhop: Future','https://wonderhop.io/en/'],
+['mini','Indian mini crossword','https://mangeshghogre.com']];
+const T=[['Sweet Sunday','Double points. Loser sends a voice note compliment.'],['Team Monday','Solve one game together on a call. Still mark who helped more.'],['Speed Tuesday','Faster finish wins every game.'],['No-hint Wednesday','Using a hint hands the point to your partner.'],['Swap Thursday','Before playing, each predicts the winner of every game.'],['Flirty Friday','Use one word from a puzzle in a sweet message.'],['Date-stakes Saturday','Today’s winner gets the first say on next month’s date.']];
+const $=i=>document.getElementById(i);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let db=null,res={},names={a:'Puchku',b:'Dt.Holmes'},today,monday,unsub;
+function dates(){const n=new Date(),m=new Date(n);m.setDate(n.getDate()-(n.getDay()+6)%7);today=iso(n);monday=iso(m);
+ const nx=new Date(n.getFullYear(),n.getMonth()+1,1),open=new Date(n.getFullYear(),n.getMonth()+1,0).getDate(),label=nx.toLocaleDateString('en',{month:'long',year:'numeric'});
+ $('plan').hidden=n.getDate()<open;$('actlabel').textContent='Our date activity for '+label;
+ $('later').textContent=n.getDate()<open?'Planning for '+label+' opens on '+n.toLocaleDateString('en',{month:'long'})+' '+open+'.':'';
+ goldText();
+ $('theme').textContent=T[n.getDay()][0];$('rule').textContent=T[n.getDay()][1]}
+function draw(){
+ let a=0,b=0;
+ for(const r of Object.values(res)){if(r.d<monday||r.d>today)continue;const x=pts(r);if(r.w==='a')a+=x;if(r.w==='b')b+=x}
+ $('week').textContent='This week (Monday to Sunday): '+names.a+' '+a+', '+names.b+' '+b+'.';
+ let ma=0,mb=0;for(const r of Object.values(res)){if(r.d.slice(0,7)!==today.slice(0,7))continue;const x=pts(r);if(r.w==='a')ma+=x;if(r.w==='b')mb+=x}
+ const mo=today.slice(0,7);let ta=ma,tb=mb;for(const[id,t]of Object.entries(totals))if(id!==mo){ta+=t.a;tb+=t.b}
+ $('sa').textContent=ta;$('sb').textContent=tb;
+ extras(mo,ma,mb);
+ $('winner').textContent=(ma===mb?'This month is tied, so decide together.':(ma>mb?names.a:names.b)+' is this month’s winner and gets to write it.')+' ('+names.a+' '+ma+', '+names.b+' '+mb+')';
+ for(const k of['a','b'])if(document.activeElement!==$('n'+k))$('n'+k).value=names[k];
+ document.querySelectorAll('.pick button').forEach(e=>{const g=e.parentNode.dataset.g,w=e.dataset.w;
+  e.setAttribute('aria-pressed',res[today+'_'+g]?.w===w);e.textContent=w==='t'?'Tie':names[w];e.disabled=!db||today<START});removers();goldText();themeBox();trophies();shelf();fun()}
+function addRow([id,n,u]){const r=document.createElement('div');r.className='row';
+ r.innerHTML=`<div class="top">${u?`<a href="${u}" target="_blank" rel="noopener">${n} ↗</a>`:`<b>${n}</b><small>Play in Kulfi app</small>`}</div><div class="pick" data-g="${id}"><button data-w="a"></button><button data-w="t"></button><button data-w="b"></button></div>`;
+ $('games').append(r)}
+G.forEach(addRow);
+const fail=()=>$('status').textContent='That didn’t save. Check that you’re signed in and have permission to edit.';
+$('games').onclick=async e=>{const btn=e.target.closest('button');if(!btn||!db||!btn.dataset.w)return;dates();if(today<START)return;
+ const g=btn.parentNode.dataset.g,k=today+'_'+g,w=res[k]?.w===btn.dataset.w?'':btn.dataset.w;
+ try{await db.doc('results/'+k).set({d:today,g,w});$('status').textContent='Saved on this phone.'}catch{fail()}};
+for(const k of['a','b'])$('n'+k).onchange=async()=>{if(!db)return;
+ try{await db.doc('meta/players').set({a:$('na').value||'Puchku',b:$('nb').value||'Dt.Holmes'})}catch{fail()}};
+$('add').onclick=async()=>{const text=$('act').value.trim();if(!text||!db)return;const n=new Date(),nx=new Date(n.getFullYear(),n.getMonth()+1,1),id=iso(nx).slice(0,7);try{await db.doc('activities/'+id).set({text:nx.toLocaleDateString('en',{month:'long',year:'numeric'})+': '+text,at:nx.getTime(),done:false});$('act').value='';location.hash='activities'}catch{fail();alertLine()}};
+const alertLine=()=>$('act').placeholder='That didn’t save. Check your permission to edit.';
+const route=()=>{const h=location.hash.slice(1),v=['activities','cabinet','recap','moods'].includes(h)?h:'home';for(const i of['home','activities','cabinet','recap','moods'])$(i).hidden=i!==v;scrollTo(0,0)};
+onhashchange=route;route();
+const el=(tag,p,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;p.append(e);return e};
+function list(s){const box=$('list');if(document.activeElement?.className==='note')return;box.textContent=s.docs.length?'':'Nothing added yet.';
+ s.docs.map(x=>({id:x.id,...x.data()})).sort((p,q)=>q.at-p.at).forEach(i=>{const row=el('div',box);row.className='row';const l=el('label',row),c=el('input',l),t=el('span',l,' '+i.text);
+  c.type='checkbox';c.checked=i.done;c.style.accentColor='var(--a)';const save=v=>db.doc('activities/'+i.id).update(v).catch(()=>el('p',row,'That didn’t save.'));
+  c.onchange=()=>save({done:c.checked});if(!i.done)return;t.style.textDecoration='line-through';
+  for(const k of['a','b']){const p=el('div',row,names[k==='a'?'a':'b']+': '),q=el('select',p);['Rate it','1 ♥','2 ♥','3 ♥','4 ♥','5 ♥'].forEach((o,n)=>el('option',q,o).value=n);q.value=i['r'+k]||0;q.onchange=()=>save({['r'+k]:+q.value})}
+  const n=el('input',row);n.className='note';n.placeholder='How did it go?';n.value=i.note||'';n.style.width='100%';n.onchange=()=>save({note:n.value})})}
+const TITLES=['👑 Sweetheart Supreme','🤝 Dream Teammate','⚡ Speed Demon','🧠 No-Hint Genius','🔮 Mind Reader','💋 Chief Flirt','🌹 Date Boss'];
+let won=[],who='',saved='';
+function shelf(){$('ca').textContent=names.a;$('cb').textContent=names.b;if(!who)return;const box=$('shelf');box.textContent='';let month='';
+ for(const t of[...won].sort((p,q)=>q.end.localeCompare(p.end))){const mine=Object.entries(t.w).filter(([,v])=>v===who||v==='s');if(!mine.length)continue;
+  const m=new Date(t.end+'T12:00').toLocaleDateString('en',{month:'long',year:'numeric'});if(m!==month)el('h2',box,month=m);
+  el('b',box,'Week ending '+t.end);for(const[d,v]of mine)el('p',box,TITLES[d]+(v==='s'?' (shared)':''))}
+ if(!box.children.length)el('p',box,'No trophies for '+names[who]+' yet.')}
+$('ca').onclick=()=>{who='a';shelf()};$('cb').onclick=()=>{who='b';shelf()};
+function keep(from,rows){const w={};for(const r of rows){const d=new Date(r.d+'T12:00').getDay();w[d]=w[d]||[0,0];if(r.w==='a')w[d][0]++;if(r.w==='b')w[d][1]++}
+ for(const d in w){const[a,b]=w[d];if(a||b)w[d]=a===b?'s':a>b?'a':'b';else delete w[d]}
+ const e=new Date(from+'T12:00');e.setDate(e.getDate()+6);const doc={end:iso(e),w},key=JSON.stringify(doc);
+ if(db&&cleared!==null&&from>cleared&&key!==saved){saved=key;db.doc('trophies/'+from).set(doc).catch(()=>saved='')}}
+let extra={};
+const ASK=[['Loser: what was in your voice note?','Voice note sent'],['Which game did you solve together?','I helped more','game'],['Your fastest finish (game and time)','Beat my partner'],['Which games did you use a hint in?','Finished with no hints'],['Predict your partner’s best game','Prediction came true','game'],['Which puzzle word did you use, and how?','Message sent'],['Your idea for next month’s date','I won today']];
+function mind(rows){const c=[0,0];for(const r of rows){if(!r.w||new Date(r.d+'T12:00').getDay()!==4)continue;['a','b'].forEach((k,i)=>{if(extra[r.d+'_'+k]?.p?.[r.g]===r.w)c[i]++})}return c}
+function predict(box){const[x,y]=mind(Object.values(res).filter(r=>r.d===today));
+ el('p',box,'Guess who wins each game before you play it. Right so far: '+names.a+' '+x+', '+names.b+' '+y+'.');
+ for(const[id,n]of live()){const row=el('div',box);row.className='row';el('b',row,n);
+  for(const k of['a','b']){const l=el('label',row,names[k]+' guesses '),s=el('select',l);l.style.display='block';[['','Pick'],['a',names.a],['t','Tie'],['b',names.b]].forEach(([v,t])=>el('option',s,t).value=v);
+   s.value=extra[today+'_'+k]?.p?.[id]||'';s.disabled=!db||!!res[today+'_'+id]?.w;
+   s.onchange=()=>{const key=today+'_'+k,d={d:today,p:{...extra[key]?.p,[id]:s.value}};extra[key]=d;db.doc('themes/'+key).set(d).then(()=>$('status').textContent='Guess saved.',fail)}}}}
+function themeBox(){const box=$('extra');if(box.contains(document.activeElement))return;box.textContent='';if(new Date(today+'T12:00').getDay()===4){predict(box);return}const[q,done,type]=ASK[new Date(today+'T12:00').getDay()];
+ for(const k of['a','b']){const v=extra[today+'_'+k]||{},row=el('div',box);row.className='row';el('b',row,names[k]+': ');el('div',row,q);
+  const f=el(type?'select':'input',row);f.style.width='100%';f.disabled=!db;if(type){el('option',f,'Pick a game').value='';for(const[id,n]of live())el('option',f,n).value=id}else f.maxLength=120;f.value=v.v||'';
+  const l=el('label',row),c=el('input',l);c.type='checkbox';c.checked=!!v.ok;c.disabled=!db;c.style.accentColor='var(--a)';el('span',l,' '+done);
+  f.onchange=c.onchange=()=>db.doc('themes/'+today+'_'+k).set({d:today,v:f.value,ok:c.checked}).then(()=>$('status').textContent='Saved.',fail)}}
+function extras(mo,ma,mb){const days={},wins={};
+ for(const r of Object.values(res)){if(r.d.slice(0,7)!==mo||!r.w)continue;const d=days[r.d.slice(8)]||=[0,0];if(r.w==='t')continue;d[r.w==='a'?0:1]++;(wins[r.g]||={a:0,b:0})[r.w]++}
+ const best={};for(const k of['a','b'])best[k]=Object.keys(wins).sort((p,q)=>wins[q][k]-wins[p][k]).find(g=>wins[g][k])||'';
+ for(const[id]of G){const top=document.querySelector(`.pick[data-g="${id}"]`).previousElementSibling,s=top.querySelector('.champ')||el('small',top);s.className='champ';const c=wins[id];s.textContent=c?'👑 '+(c.a===c.b?'shared':c.a>c.b?names.a:names.b):''}
+ const now={a:ma,b:mb,days,best},key=mo+JSON.stringify(now);
+ if(db&&fresh&&sent!==key){sent=key;db.doc('totals/'+mo).set(now).catch(()=>sent='')}
+ const months={...totals,[mo]:now},all={};for(const[m,t]of Object.entries(months))for(const[d,v]of Object.entries(t.days||{}))all[m+'-'+d]=v;
+ const run=ok=>{const d=new Date(today+'T12:00');if(!all[today])d.setDate(d.getDate()-1);let n=0;while(all[iso(d)]&&ok(all[iso(d)])){n++;d.setDate(d.getDate()-1)}return n};
+ const flame=n=>n+(n===1?' day':' days')+(n>=5?' 🏅':'');
+ $('streaks').textContent='💞 Couple: '+flame(run(()=>true))+'. 🔥 '+names.a+': '+flame(run(v=>v[0]>v[1]))+'. 🔥 '+names.b+': '+flame(run(v=>v[1]>v[0]))+'.';party(run(()=>true));
+ const box=$('months');box.textContent='';const title=id=>G.find(g=>g[0]===id)?.[1]||'none yet';
+ for(const m of Object.keys(months).sort().reverse()){const t=months[m],list=Object.entries(t.days||{});el('h2',box,new Date(m+'-15').toLocaleDateString('en',{month:'long',year:'numeric'}));
+  el('p',box,'Score: '+names.a+' '+t.a+', '+names.b+' '+t.b);if(!list.length)continue;
+  el('p',box,'Days played: '+list.length+'. Days won: '+names.a+' '+list.filter(([,v])=>v[0]>v[1]).length+', '+names.b+' '+list.filter(([,v])=>v[1]>v[0]).length+'.');
+  const gap=([,v])=>Math.abs(v[0]-v[1]),s=[...list].sort((p,q)=>gap(p)-gap(q));el('p',box,'Closest day: '+s[0][0]+'. Biggest win: '+s[s.length-1][0]+'.');
+  el('p',box,'Best game: '+names.a+', '+title(t.best?.a)+'; '+names.b+', '+title(t.best?.b)+'.')}}
+let moods={},guesses={},cheered=0;
+function fun(){const M=$('mood');M.textContent='';
+ for(const k of['a','b']){const row=el('div',M,names[k]+' ');for(const e of['🥰','😄','😌','😴','😤','🥺']){const b=el('button',row,e),on=moods[today+'_'+k]?.e===e;b.disabled=!db;b.setAttribute('aria-pressed',on);b.style.cssText='padding:2px 5px;margin:2px'+(on?';background:var(--a)':'');b.onclick=()=>db.doc('moods/'+today+'_'+k).set({d:today,e}).catch(fail)}}
+ const G2=$('guess'),day=new Date(today+'T12:00').getDay();G2.textContent='';const c=champ(Object.values(res).filter(r=>r.d>=monday&&r.d<=today));
+ el('p',G2,day===1?'Who will win this week? Pick today.':'Picks open every Monday.');
+ for(const k of['a','b']){const pick=guesses[monday+'_'+k]?.w,row=el('div',G2,names[k]+' picked: ');
+  if(day===1&&db){for(const w of['a','b']){const btn=el('button',row,names[w]);btn.style.cssText='margin:2px'+(pick===w?';background:var(--a);color:var(--card)':'');btn.onclick=()=>db.doc('guesses/'+monday+'_'+k).set({w}).catch(fail)}}
+  else el('span',row,pick?names[pick]+(day===0&&revealed===today&&c?(pick===c?' ✅ correct':' ❌ wrong'):''):'no pick')}
+ const month=today.slice(0,7),[yr,mn]=month.split('-').map(Number),cal=$('cal');cal.textContent='';$('calname').textContent=names.a+' on top, '+names.b+' below. This month.';
+ for(const d of['M','T','W','T','F','S','S'])el('b',cal,d);for(let i=(new Date(yr,mn-1,1).getDay()+6)%7;i>0;i--)el('span',cal);
+ for(let n=1;n<=new Date(yr,mn,0).getDate();n++){const id=month+'-'+String(n).padStart(2,'0'),c=el('div',cal);el('small',c,String(n));el('div',c,moods[id+'_a']?.e||'·');el('div',c,moods[id+'_b']?.e||'·')}}
+function party(n){const box=$('party'),m=[365,100,30].find(x=>n>=x);box.hidden=!m;if(!m)return;box.textContent='🎉 '+m+'-day couple streak! '+n+' days of showing up for each other.';
+ if(cheered===m||![30,100,365].includes(n)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;cheered=m;
+ for(let i=0;i<40;i++){const s=el('span',document.body,['🎉','💖','✨'][i%3]);s.style.cssText='position:fixed;top:-30px;pointer-events:none;left:'+Math.random()*95+'%';s.animate([{transform:'none'},{transform:'translateY(110vh) rotate(360deg)'}],{duration:2000+Math.random()*2000,fill:'forwards'}).onfinish=()=>s.remove()}}
+let totals={},fresh=false,sent='';
+function champ(rows){let a=0,b=0;for(let day=0;day<7;day++){let x=0,y=0;for(const r of rows){if(new Date(r.d+'T12:00').getDay()!==day)continue;if(r.w==='a')x++;if(r.w==='b')y++}if(x>y)a++;if(y>x)b++}return a>b?'a':b>a?'b':''}
+let cleared=null,armed=false;
+$('tidy').onclick=async()=>{const t=$('tidy');if(!db)return;
+ if(!armed){armed=true;t.textContent='Tap again to delete';setTimeout(()=>{armed=false;t.textContent='Delete old data'},5000);return}
+ armed=false;t.disabled=true;t.textContent='Deleting…';
+ try{const last=new Date(monday+'T12:00');last.setDate(last.getDate()-7);const cut=[iso(last),today.slice(0,7)+'-01'].sort()[0];
+  await db.doc('meta/cleared').set({from:new Date(today+'T12:00').getDay()?iso(last):monday});
+  for(const c of['trophies','results','themes','moods','guesses']){const s=await db.collection(c).limit(1000).get();
+   for(const x of s.docs){const d=x.data().d||x.id.slice(0,10);if(c!=='trophies'&&(d>=cut||(c==='results'&&!totals[d.slice(0,7)])))continue;await db.doc(c+'/'+x.id).delete()}}
+  $('tidied').textContent='Done. Your points are safe.'}catch{$('tidied').textContent='Couldn’t finish. Check your permission and try again.'}
+ t.disabled=false;t.textContent='Delete old data'};
+const START='2026-12-28';
+const face=k=>{try{return localStorage.getItem('face_'+k)}catch{return null}};
+document.querySelectorAll('[data-face]').forEach(i=>i.onchange=async()=>{try{const m=await createImageBitmap(i.files[0]),z=Math.min(m.width,m.height),c=document.createElement('canvas');c.width=c.height=200;
+ c.getContext('2d').drawImage(m,(m.width-z)/2,(m.height-z)/2,z,z,0,0,200,200);localStorage.setItem('face_'+i.dataset.face,c.toDataURL('image/jpeg',.8));$('stage').textContent='';dance($('stage'),i.dataset.face)}catch{$('stage').textContent='That photo didn’t load. Try another.'}});
+function dance(box,c){const w=el('div',box);w.style.cssText='display:flex;justify-content:center';
+ for(const k of c?[c]:['a','b']){const f=face(k),col=k==='a'?'var(--a)':'var(--b)';
+  w.insertAdjacentHTML('beforeend','<svg class="man" viewBox="-14 -32 148 206" width="150" role="img" aria-label="Winner dancing" style="max-width:50%"><g class="bob" fill="none" stroke="'+col+'" stroke-width="6" stroke-linecap="round"><path d="M60 64V116"/><path class="l1" d="M60 78L22 76L6 42L4 28"/><path class="l2" d="M60 78L98 76L114 42L116 28"/><path class="g1" d="M60 116L44 138L40 164"/><path class="g2" d="M60 116L76 138L80 164"/><g class="nod">'+(f?'<image href="'+f+'" x="26" y="2" width="68" height="68" style="clip-path:circle(50%)"/>':'')+'<circle cx="60" cy="36" r="34"/><path d="M36 6L32 -20L48 -7L60 -26L72 -7L88 -20L84 6Z" fill="#ffd23f" stroke="#e0a800" stroke-width="3" stroke-linejoin="round"/></g></g></svg>')}}
+$('try').onclick=()=>{const s=$('stage');if(s.textContent===''&&!s.firstChild)dance(s,'');else s.textContent=''};
+let gone={};
+const live=()=>G.filter(g=>!gone[g[0]]);
+function golden(d){const added=G.slice(22).filter(g=>d>iso(new Date(+g[0].slice(1)))).sort((p,q)=>p[0].localeCompare(q[0]));
+ const list=[...G.slice(0,22),...added].filter(g=>!gone[g[0]]||d<=gone[g[0]]);if(!list.length)return'';
+ let h=0;for(const c of d)h=(h*31+c.charCodeAt(0))>>>0;return list[h%list.length][0]}
+function goldText(){const g=G.find(x=>x[0]===golden(today));$('gold').textContent=!g?'':gone[g[0]]?'🌟 Today’s Golden game was removed. A new one is picked tomorrow.':'🌟 Golden game: '+g[1]+' is worth 3 points today.'}
+function removers(){document.querySelectorAll('.pick').forEach(p=>{const id=p.dataset.g,row=p.parentNode;row.hidden=!!gone[id];if(row.querySelector('.rm'))return;
+ const b=el('button',row,'Remove');b.className='rm';b.style.cssText='margin-top:6px;font-size:.8rem';let armed=false;
+ b.onclick=async()=>{if(!db)return;if(!armed){armed=true;b.textContent='Tap again to remove';setTimeout(()=>{armed=false;b.textContent='Remove'},5000);return}
+  try{await db.doc('removed/'+id).set({d:today})}catch{fail()}}})}
+function pts(r){return golden(r.d)===r.g?3:new Date(r.d+'T12:00').getDay()?1:2}
+let revealed='';
+function trophies(){const n=new Date(),end=new Date(monday+'T12:00');if(!n.getDay())end.setDate(end.getDate()+7);const start=new Date(end);start.setDate(end.getDate()-7);
+ const from=iso(start),to=iso(end),box=$('trophies');box.textContent='';
+ if(!n.getDay()&&revealed!==today){el('p',box,'Finished Sunday’s puzzles? Time for the big reveal.');el('button',box,'Reveal our 7 trophies').onclick=()=>{revealed=today;trophies();fun()};return}
+ const rows=Object.values(res).filter(r=>r.d>=from&&r.d<to);
+ if(!rows.length){el('p',box,'The first trophies appear on a Sunday, once you’ve scored games.');return}
+ for(const[day,title]of[[1,'🤝 Monday: Dream Teammate'],[2,'⚡ Tuesday: Speed Demon'],[3,'🧠 Wednesday: No-Hint Genius'],[4,'🔮 Thursday: Mind Reader'],[5,'💋 Friday: Chief Flirt'],[6,'🌹 Saturday: Date Boss'],[0,'👑 Sunday: Sweetheart Supreme']]){
+  let a=0,b=0;for(const r of rows){if(new Date(r.d+'T12:00').getDay()!==day)continue;if(r.w==='a')a++;if(r.w==='b')b++}
+  el('p',box,title+': '+(a===b?(a?'shared':'not awarded'):a>b?names.a:names.b))}
+ const c=champ(rows);el('h2',box,c?'👑 Weekly winner: '+names[c]:'The week is a tie!');if(revealed===today)dance(box,c);
+ el('p',box,'Week of '+from+'.');keep(from,rows)}
+function days(d){if(!d)return;const n=Math.round((new Date(today)-new Date(d))/864e5);if(n<0){$('days').textContent='Pick a date in the past.';return}
+ const next=(Math.floor(n/100)+1)*100;$('days').textContent=n+' days together. '+(next-n)+' to go until day '+next+'.'}
+$('since').onchange=async()=>{if(!db)return;try{await db.doc('meta/since').set({d:$('since').value})}catch{fail()}};
+dates();draw();
+(async()=>{db=window.claude?await claude.use('db'):null;
+ if(!db){$('status').textContent='Sign in to Claude to save scores. Game links still work.';return}
+ const before=new Date(monday+'T12:00');before.setDate(before.getDate()-7);
+ db.doc('meta/since').onSnapshot(s=>{if(s.exists){$('since').value=s.data().d;days(s.data().d)}},()=>{});
+ db.collection('themes').where('d','>=',iso(before)).onSnapshot(s=>{extra={};s.docs.forEach(x=>extra[x.id]=x.data());themeBox();trophies()},()=>$('extra').textContent='Couldn’t load today’s theme box. Reopen the page.');
+ db.collection('totals').onSnapshot(s=>{totals={};s.docs.forEach(x=>totals[x.id]=x.data());draw()},()=>$('status').textContent='Couldn’t load all-time scores. Reopen the page.');
+ db.collection('moods').where('d','>=',today.slice(0,7)+'-01').onSnapshot(s=>{moods={};s.docs.forEach(x=>moods[x.id]=x.data());fun()},()=>$('mood').textContent='Couldn’t load moods. Reopen the page.');
+ db.collection('guesses').onSnapshot(s=>{guesses={};s.docs.forEach(x=>guesses[x.id]=x.data());fun()},()=>$('guess').textContent='Couldn’t load picks. Reopen the page.');
+ db.doc('meta/cleared').onSnapshot(s=>{cleared=s.exists?s.data().from:'';draw()},()=>{});
+ db.collection('removed').onSnapshot(s=>{gone={};s.docs.forEach(x=>gone[x.id]=x.data().d);draw()},()=>{});
+ db.collection('trophies').onSnapshot(s=>{won=s.docs.map(x=>x.data()).filter(t=>t.end>=START);shelf()},()=>$('shelf').textContent='Couldn’t load trophies. Reopen the page.');
+ db.collection('results').where('d','>=',[iso(before),today.slice(0,7)+'-01'].sort()[0]).limit(1000).onSnapshot(s=>{res={};s.docs.forEach(x=>{if(x.data().d>=START)res[x.id]=x.data()});fresh=!s.metadata.fromCache;$('status').textContent=today<START?'Our league starts on Monday, 28 December.':'Tap the winner of each game.';draw()},()=>$('status').textContent='Couldn’t load scores. Reopen the page to try again.');
+ db.doc('meta/players').onSnapshot(s=>{if(s.exists)names={...s.data()};draw()},()=>{});
+ $('act').disabled=$('add').disabled=false;
+ db.collection('activities').onSnapshot(list,()=>$('list').textContent='Couldn’t load the list. Reopen the page.');
+ try{const o=await db.doc('meta/activity').get();if(o.exists&&o.data().text){await db.doc('activities/1').set({text:o.data().text,at:1,done:false});await db.doc('meta/activity').set({text:''})}}catch{}
+ draw()})();
+document.addEventListener('visibilitychange',()=>{dates();draw()});
+</script>
+<script>
+document.getElementById('send').onclick=async()=>{const f=new File([backup()],'our-league.txt',{type:'text/plain'});
+ try{if(navigator.canShare?.({files:[f]}))return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()};
+document.getElementById('load').onchange=async e=>{try{merge(await e.target.files[0].text());location.reload()}catch{document.getElementById('synced').textContent='That file couldn’t be loaded. Pick the our-league file.'}};
+</script>
+<script>
+(async()=>{const store=await claude.use('db'),msg=document.getElementById('gmsg');
+document.getElementById('gadd').onclick=async()=>{const name=document.getElementById('gname'),link=document.getElementById('glink'),n=name.value.trim(),u=link.value.trim();
+ if(!n){msg.textContent='Type the game’s name first.';return}
+ if(u&&!/^https?:\/\/[^\s"<>]+$/.test(u)){msg.textContent='Paste the full link, starting with https://';return}
+ if(G.some(g=>!gone[g[0]]&&g[1].toLowerCase()===n.toLowerCase())){msg.textContent='That game is already on the list.';return}
+ try{await store.doc('games/c'+Date.now()).set({n,u});name.value=link.value='';msg.textContent='Added.'}catch{msg.textContent='That didn’t save.'}};
+store.collection('games').onSnapshot(s=>{for(const x of s.docs){if(G.some(g=>g[0]===x.id))continue;const{n,u}=x.data();
+  G.push([x.id,n,u]);addRow([x.id,'',u?'#':'']);const top=document.querySelector('.pick[data-g="'+x.id+'"]').previousElementSibling,t=top.firstElementChild;
+  t.textContent=u?n+' ↗':n;if(u)t.href=u;else top.querySelector('small').textContent='No link'}draw()})})();
+</script>
