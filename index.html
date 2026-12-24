@@ -1,11 +1,12 @@
 <!doctype html>
 <!--
 NOTES FOR FUTURE EDITS (Puzzle Street: Puchku and Dt.Holmes)
-One self-contained file, hosted on GitHub Pages as index.html. Data lives in each phone's localStorage.
-KEEP the storage key 'league1' and the existing record names, or saved scores will disappear.
+One file, hosted on GitHub Pages as index.html. Data lives in Firebase Firestore (project the-puzzle-street) and syncs live.
+Sign-in is Google; who may read or write is set in the Firestore rules in the Firebase console.
+KEEP the existing collection and record names, or saved scores will disappear.
 Where to change things: G = games and links, T = themed days, ASK = theme questions,
 TITLES and the trophies() function = trophies, pts() and golden() = scoring, :root = colours.
-Sync: backup() and merge() send and combine the file between the two phones.
+The Firebase connection is the last script in this file.
 -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,21 +14,8 @@ Sync: backup() and merge() send and combine the file between the two phones.
 <meta name="claude:search" content="A two-player scoreboard for a couple's daily puzzle games. Mark who won each game, see the weekly league, follow a themed day and open each game from its link. Kulfi-coloured, phone friendly.">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
 <script>
-(()=>{const KEY='league1';let S={d:{},t:{}};try{S=JSON.parse(localStorage.getItem(KEY))||S}catch{}
-const L=[];const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
-const snap=(p)=>{const meta={fromCache:false};const parts=p.split('/');
- if(parts.length===2)return{exists:!!S.d[p],data:()=>S.d[p],metadata:meta};
- return{metadata:meta,docs:Object.keys(S.d).filter(k=>S.d[k]&&k.startsWith(p+'/')).map(k=>({id:k.slice(p.length+1),data:()=>S.d[k]}))}};
-const put=(p,v)=>{if(JSON.stringify(S.d[p]??null)===JSON.stringify(v))return Promise.resolve();S.d[p]=v;S.t[p]=Date.now();
- try{save()}catch(e){return Promise.reject(e)}
- L.forEach(([q,f])=>{if(q===p||p.startsWith(q+'/'))setTimeout(()=>f(snap(q)))});return Promise.resolve()};
-const listen=(p,f)=>{L.push([p,f]);setTimeout(()=>f(snap(p)))};
-const col=p=>({where(){return this},limit(){return this},get:async()=>snap(p),onSnapshot:f=>listen(p,f)});
-const doc=p=>({set:v=>put(p,v),update:v=>put(p,{...S.d[p],...v}),delete:()=>put(p,null),get:async()=>snap(p),onSnapshot:f=>listen(p,f)});
-window.claude={use:async()=>({doc,collection:col})};
-window.backup=()=>JSON.stringify(S);
-window.merge=text=>{const o=JSON.parse(text);if(!o.d||!o.t)throw 0;for(const p in o.t)if(!(p in S.t)||o.t[p]>S.t[p]){S.d[p]=o.d[p];S.t[p]=o.t[p]}save()};
-navigator.storage?.persist?.()})();
+// The app waits here until the Firebase script at the bottom signs you in.
+(()=>{const ready=new Promise(r=>window.dbReady=r);window.claude={use:()=>ready}})();
 </script>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#160a11;--ink:#ffe4f0;--mute:#c995ad;--a:#ff3d9a;--b:#ffb3d4;--line:#5c2441;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -59,13 +47,14 @@ input,button{font:inherit;color:var(--ink);background:var(--card);border:1px sol
 <div id="home">
 <h1>Puzzle Street</h1>
 <p id="status">Connecting…</p>
+<p><button id="signin" hidden>Sign in with Google</button> <button id="signout" hidden>Sign out</button></p>
 <div class="box score">
  <div class="a"><input id="na" aria-label="Player one name" maxlength="20"><b id="sa">0</b></div>
  <div class="b"><input id="nb" aria-label="Player two name" maxlength="20"><b id="sb">0</b></div>
 </div>
 <p id="week"></p>
 <div class="box"><label for="since"><b>Together since</b></label> <input type="date" id="since"><p id="days">Pick your start date.</p></div>
-<div class="box"><b>Weekly trophies</b><div id="trophies"></div><a href="#cabinet" style="color:var(--a)">Open the trophy cabinet</a> <button id="try">Preview the dance</button><div id="stage"></div><p>Add your photos once on this phone.</p><label>Puchku <input type="file" accept="image/*" data-face="a"></label><label>Dt.Holmes <input type="file" accept="image/*" data-face="b"></label></div>
+<div class="box"><b>Weekly trophies</b><div id="trophies"></div><a href="#cabinet" style="color:var(--a)">Open the trophy cabinet</a> <button id="try">Preview the dance</button><div id="stage"></div><p>Add each photo once; it shows on both phones.</p><label>Puchku <input type="file" accept="image/*" data-face="a"></label><label>Dt.Holmes <input type="file" accept="image/*" data-face="b"></label></div>
 <div class="box"><b>Streaks</b><p id="streaks"></p><a href="#recap" style="color:var(--a)">See our monthly recap</a></div>
 <div class="box" id="party" hidden></div>
 <div class="box"><b>Today’s mood</b><div id="mood"></div><a href="#moods" style="color:var(--a)">Open our mood calendar</a></div>
@@ -75,7 +64,6 @@ input,button{font:inherit;color:var(--ink);background:var(--card);border:1px sol
 <h2>Today’s games</h2>
 <div id="games"></div>
 <div class="box"><b>Add a new game</b><input id="gname" maxlength="30" placeholder="Game name" aria-label="Game name" style="width:100%;margin:6px 0"><input id="glink" type="url" placeholder="https:// link (leave empty for app games)" aria-label="Game link" style="width:100%;margin-bottom:6px"><button id="gadd">Add game</button><p id="gmsg"></p></div>
-<div class="box"><b>Sync our phones</b><p>Send your file to your partner. They load it here, then send theirs back.</p><button id="send">Send my file</button> <label>Load a file <input type="file" id="load"></label><p id="synced"></p></div>
 <div class="box"><b>Tidy up</b><p>Deletes saved trophies and old game entries. Points, streaks, recaps and your date list stay. This can’t be undone.</p><button id="tidy">Delete old data</button><p id="tidied"></p></div>
 </div>
 <div id="cabinet" hidden><a href="#home" style="color:var(--a)">Back to the league</a><h1>Trophy cabinet</h1><p><button id="ca"></button> <button id="cb"></button></p><div id="shelf" class="box">Tap a name to see their trophies.</div></div>
@@ -119,7 +107,7 @@ G.forEach(addRow);
 const fail=()=>$('status').textContent='That didn’t save. Check that you’re signed in and have permission to edit.';
 $('games').onclick=async e=>{const btn=e.target.closest('button');if(!btn||!db||!btn.dataset.w)return;dates();if(today<START)return;
  const g=btn.parentNode.dataset.g,k=today+'_'+g,w=res[k]?.w===btn.dataset.w?'':btn.dataset.w;
- try{await db.doc('results/'+k).set({d:today,g,w});$('status').textContent='Saved on this phone.'}catch{fail()}};
+ try{await db.doc('results/'+k).set({d:today,g,w});$('status').textContent='Saved.'}catch{fail()}};
 for(const k of['a','b'])$('n'+k).onchange=async()=>{if(!db)return;
  try{await db.doc('meta/players').set({a:$('na').value||'Puchku',b:$('nb').value||'Dt.Holmes'})}catch{fail()}};
 $('add').onclick=async()=>{const text=$('act').value.trim();if(!text||!db)return;const n=new Date(),nx=new Date(n.getFullYear(),n.getMonth()+1,1),id=iso(nx).slice(0,7);try{await db.doc('activities/'+id).set({text:nx.toLocaleDateString('en',{month:'long',year:'numeric'})+': '+text,at:nx.getTime(),done:false});$('act').value='';location.hash='activities'}catch{fail();alertLine()}};
@@ -202,9 +190,10 @@ $('tidy').onclick=async()=>{const t=$('tidy');if(!db)return;
   $('tidied').textContent='Done. Your points are safe.'}catch{$('tidied').textContent='Couldn’t finish. Check your permission and try again.'}
  t.disabled=false;t.textContent='Delete old data'};
 const START='2026-12-28';
-const face=k=>{try{return localStorage.getItem('face_'+k)}catch{return null}};
+const faces={};
+const face=k=>faces[k]||null;
 document.querySelectorAll('[data-face]').forEach(i=>i.onchange=async()=>{try{const m=await createImageBitmap(i.files[0]),z=Math.min(m.width,m.height),c=document.createElement('canvas');c.width=c.height=200;
- c.getContext('2d').drawImage(m,(m.width-z)/2,(m.height-z)/2,z,z,0,0,200,200);localStorage.setItem('face_'+i.dataset.face,c.toDataURL('image/jpeg',.8));$('stage').textContent='';dance($('stage'),i.dataset.face)}catch{$('stage').textContent='That photo didn’t load. Try another.'}});
+ c.getContext('2d').drawImage(m,(m.width-z)/2,(m.height-z)/2,z,z,0,0,200,200);if(!db){$('stage').textContent='Sign in first.';return}const k=i.dataset.face,img=c.toDataURL('image/jpeg',.8);faces[k]=img;$('stage').textContent='';dance($('stage'),k);await db.doc('meta/face_'+k).set({img})}catch{$('stage').textContent='That photo didn’t save. Try again.'}});
 function dance(box,c){const w=el('div',box);w.style.cssText='display:flex;justify-content:center';
  for(const k of c?[c]:['a','b']){const f=face(k),col=k==='a'?'var(--a)':'var(--b)';
   w.insertAdjacentHTML('beforeend','<svg class="man" viewBox="-14 -32 148 206" width="150" role="img" aria-label="Winner dancing" style="max-width:50%"><g class="bob" fill="none" stroke="'+col+'" stroke-width="6" stroke-linecap="round"><path d="M60 64V116"/><path class="l1" d="M60 78L22 76L6 42L4 28"/><path class="l2" d="M60 78L98 76L114 42L116 28"/><path class="g1" d="M60 116L44 138L40 164"/><path class="g2" d="M60 116L76 138L80 164"/><g class="nod">'+(f?'<image href="'+f+'" x="26" y="2" width="68" height="68" style="clip-path:circle(50%)"/>':'')+'<circle cx="60" cy="36" r="34"/><path d="M36 6L32 -20L48 -7L60 -26L72 -7L88 -20L84 6Z" fill="#ffd23f" stroke="#e0a800" stroke-width="3" stroke-linejoin="round"/></g></g></svg>')}}
@@ -236,8 +225,9 @@ function days(d){if(!d)return;const n=Math.round((new Date(today)-new Date(d))/8
 $('since').onchange=async()=>{if(!db)return;try{await db.doc('meta/since').set({d:$('since').value})}catch{fail()}};
 dates();draw();
 (async()=>{db=window.claude?await claude.use('db'):null;
- if(!db){$('status').textContent='Sign in to Claude to save scores. Game links still work.';return}
+ if(!db){$('status').textContent='Sign in to save scores. Game links still work.';return}
  const before=new Date(monday+'T12:00');before.setDate(before.getDate()-7);
+ for(const k of['a','b'])db.doc('meta/face_'+k).onSnapshot(s=>{const v=s.exists?s.data().img:'';faces[k]=/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v)?v:null},()=>{});
  db.doc('meta/since').onSnapshot(s=>{if(s.exists){$('since').value=s.data().d;days(s.data().d)}},()=>{});
  db.collection('themes').where('d','>=',iso(before)).onSnapshot(s=>{extra={};s.docs.forEach(x=>extra[x.id]=x.data());themeBox();trophies()},()=>$('extra').textContent='Couldn’t load today’s theme box. Reopen the page.');
  db.collection('totals').onSnapshot(s=>{totals={};s.docs.forEach(x=>totals[x.id]=x.data());draw()},()=>$('status').textContent='Couldn’t load all-time scores. Reopen the page.');
@@ -255,12 +245,6 @@ dates();draw();
 document.addEventListener('visibilitychange',()=>{dates();draw()});
 </script>
 <script>
-document.getElementById('send').onclick=async()=>{const f=new File([backup()],'our-league.txt',{type:'text/plain'});
- try{if(navigator.canShare?.({files:[f]}))return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
- const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()};
-document.getElementById('load').onchange=async e=>{try{merge(await e.target.files[0].text());location.reload()}catch{document.getElementById('synced').textContent='That file couldn’t be loaded. Pick the our-league file.'}};
-</script>
-<script>
 (async()=>{const store=await claude.use('db'),msg=document.getElementById('gmsg');
 document.getElementById('gadd').onclick=async()=>{const name=document.getElementById('gname'),link=document.getElementById('glink'),n=name.value.trim(),u=link.value.trim();
  if(!n){msg.textContent='Type the game’s name first.';return}
@@ -270,4 +254,29 @@ document.getElementById('gadd').onclick=async()=>{const name=document.getElement
 store.collection('games').onSnapshot(s=>{for(const x of s.docs){if(G.some(g=>g[0]===x.id))continue;const{n,u}=x.data();
   G.push([x.id,n,u]);addRow([x.id,'',u?'#':'']);const top=document.querySelector('.pick[data-g="'+x.id+'"]').previousElementSibling,t=top.firstElementChild;
   t.textContent=u?n+' ↗':n;if(u)t.href=u;else top.querySelector('small').textContent='No link'}draw()})})();
+</script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,query,where,limit,setDoc,getDoc,getDocs,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+const app=initializeApp({apiKey:"AIzaSyBsR-cAhcMt4IIHqvMJ0718KZlFgMb6Z_M",authDomain:"the-puzzle-street.firebaseapp.com",projectId:"the-puzzle-street",storageBucket:"the-puzzle-street.firebasestorage.app",messagingSenderId:"621380141638",appId:"1:621380141638:web:a1d3fa070b5e426da0c047"});
+const auth=getAuth(app),store=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+const one=s=>({exists:s.exists(),data:()=>s.data(),metadata:s.metadata});
+const many=s=>({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata});
+const col=(path,parts=[])=>{const q=()=>query(collection(store,path),...parts);return{
+ where:(f,op,v)=>col(path,[...parts,where(f,op,v)]),limit:n=>col(path,[...parts,limit(n)]),
+ get:async()=>many(await getDocs(q())),onSnapshot:(f,err)=>onSnapshot(q(),{includeMetadataChanges:true},s=>f(many(s)),err)}};
+const ref=path=>{const r=doc(store,path);return{set:v=>setDoc(r,v),update:v=>setDoc(r,v,{merge:true}),delete:()=>deleteDoc(r),
+ get:async()=>one(await getDoc(r)),onSnapshot:(f,err)=>onSnapshot(r,s=>f(one(s)),err)}};
+const el=id=>document.getElementById(id),status=t=>el('status').textContent=t;
+let started=false,message='';
+el('signin').onclick=()=>{message='';signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>status('Sign-in didn’t work ('+e.code+'). Try opening the link in Chrome or Safari.'))};
+el('signout').onclick=()=>signOut(auth).then(()=>location.reload());
+onAuthStateChanged(auth,async user=>{
+ el('signin').hidden=!!user;el('signout').hidden=!user;
+ if(!user){status(message||'Sign in to see your league.');return}
+ status('Loading…');
+ try{await getDoc(doc(store,'meta/players'))}catch(e){
+  if(e.code==='permission-denied'){message=user.email+' isn’t on the list for this league.';await signOut(auth);return}}
+ if(!started){started=true;window.dbReady({doc:ref,collection:col})}});
 </script>
